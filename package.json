@@ -1,0 +1,12 @@
+{
+  "name": "himal-github-activity-graph",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A self-hosted GitHub contribution activity graph rendered as SVG for README files.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "vercel dev"
+  }
+}
