@@ -203,9 +203,8 @@ function makeSvg({
 }
 
 async function getContributions(username, token) {
-  const now = new Date();
-  const from = new Date(now);
-  from.setUTCDate(from.getUTCDate() - 400);
+  const from = new Date(Date.now() - 364 * 24 * 60 * 60 * 1000).toISOString();
+  const to = new Date().toISOString();
 
   const response = await fetch(GITHUB_API, {
     method: "POST",
@@ -218,8 +217,8 @@ async function getContributions(username, token) {
       query: GRAPHQL_QUERY,
       variables: {
         login: username,
-        from: from.toISOString(),
-        to: now.toISOString()
+        from,
+        to
       }
     })
   });
