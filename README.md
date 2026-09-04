@@ -60,15 +60,28 @@ The endpoint returns SVG directly.
 
 ## 4. Put it in your GitHub README
 
+### Recommended Interactive Embed (Clickable)
+
+Wrap the graph image in a link pointing to your API endpoint so visitors can click to view the interactive hover graph:
+
 ```html
 <div align="center">
-  <img
-    src="https://YOUR-PROJECT.vercel.app/api/graph?username=Himal-Joshi&radius=16&bg_color=000000&color=ffffff&line=F5C518&point=F5C518&area_color=F5C518&hide_border=true&area=true"
-    height="300"
-    alt="Activity Graph"
-  />
+  <a href="https://YOUR-PROJECT.vercel.app/api/graph?username=Himal-Joshi&radius=16&bg_color=000000&color=ffffff&line=F5C518&point=F5C518&area_color=F5C518&hide_border=true&area=true">
+    <img
+      src="https://YOUR-PROJECT.vercel.app/api/graph?username=Himal-Joshi&radius=16&bg_color=000000&color=ffffff&line=F5C518&point=F5C518&area_color=F5C518&hide_border=true&area=true"
+      height="300"
+      alt="Activity Graph"
+      title="Click to view interactive activity graph"
+    />
+  </a>
 </div>
 ```
+
+> **Note on GitHub README Interaction**:
+> GitHub READMEs render all images using `<img>` tags via GitHub's Camo proxy. Under web standards (W3C SVG Integration Specification), browsers isolate `<img>` tags and disable internal mouse events and scripts.
+> To experience the full interactive graph—including progressive fill from Day 1 to the hovered point, vertical guide line, point highlight, and tooltips—visitors click the graph in your README to open the standalone SVG.
+
+
 
 ## Supported query parameters
 
