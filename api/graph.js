@@ -149,10 +149,76 @@ function makeSvg({
           fill="${text}" fill-opacity="0.9" font-size="15"
           font-family="Arial, Helvetica, sans-serif">${i + 1}</text>`).join("");
 
-  const dots = points.map((p, i) => `
-    <circle cx="${p.x}" cy="${p.y}" r="5.5" fill="${point}" stroke="${bg}" stroke-width="2">
-      <title>${dateLabel(dates[i])}: ${values[i]} contribution${values[i] === 1 ? "" : "s"}</title>
-    </circle>`).join("");
+  function dateLabel(iso) {
+    return new Intl.DateTimeFormat("en", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      timeZone: "UTC"
+    }).format(new Date(`${iso}T00:00:00Z`));
+  }
+
+  // Clip paths for each day (clips from x=0 to points[i].x)
+  const clipPaths = points.map((p, i) => `
+    <clipPath id="clip-day-${i}">
+      <rect x="0" y="0" width="${p.x.toFixed(2)}" height="${height}" />
+    </clipPath>`).join("");
+
+  // Progressive area overlay (highlights area from day 0 to day i on hover)
+  const progressiveAreas = area ? points.map((_, i) => `
+    <path id="prog-area-${i}" class="prog-area" clip-path="url(#clip-day-${i})"
+          d="${areaPath}" fill="${areaColor}" fill-opacity="0.28" stroke="none" />`).join("") : "";
+
+  // Progressive line overlay (highlights line from day 0 to day i on hover)
+  const progressiveLines = points.map((_, i) => `
+    <path id="prog-line-${i}" class="prog-line" clip-path="url(#clip-day-${i})"
+          d="${linePath}" fill="none" stroke="${line}" stroke-width="5.5"
+          stroke-linecap="round" stroke-linejoin="round" />`).join("");
+
+  const dots = points.map((p, i) => {
+    const formattedDate = dateLabel(dates[i]);
+    const count = values[i];
+    const countText = `${count} contribution${count === 1 ? "" : "s"}`;
+    const tooltipText = `${formattedDate} — ${countText}`;
+
+    const tipWidth = 140;
+    const tipHeight = 44;
+    let tipX = p.x - tipWidth / 2;
+    if (tipX < left) tipX = left;
+    if (tipX + tipWidth > width - right) tipX = width - right - tipWidth;
+
+    const tipY = p.y < 125 ? p.y + 16 : p.y - tipHeight - 12;
+
+    return `
+    <g class="point-group" id="point-group-${i}" tabindex="0">
+      <title>${escapeXml(tooltipText)}</title>
+      <line class="guide-line" x1="${p.x.toFixed(2)}" y1="${top}" x2="${p.x.toFixed(2)}" y2="${baseline}"
+            stroke="${line}" stroke-width="1.5" stroke-dasharray="3 3" />
+      <circle class="point-glow" cx="${p.x.toFixed(2)}" cy="${p.y.toFixed(2)}" r="10" fill="${point}" />
+      <circle class="point-dot" cx="${p.x.toFixed(2)}" cy="${p.y.toFixed(2)}" r="5.5"
+              fill="${point}" stroke="${bg}" stroke-width="2" />
+      <circle class="hit-area" cx="${p.x.toFixed(2)}" cy="${p.y.toFixed(2)}" r="20" fill="transparent" />
+      <g class="tooltip-popup">
+        <rect x="${tipX.toFixed(2)}" y="${tipY.toFixed(2)}" width="${tipWidth}" height="${tipHeight}" rx="6"
+              fill="#161b22" fill-opacity="0.96" stroke="${line}" stroke-width="1.5" filter="url(#tooltip-shadow)" />
+        <text x="${(tipX + tipWidth / 2).toFixed(2)}" y="${(tipY + 17).toFixed(2)}" text-anchor="middle"
+              fill="${text}" fill-opacity="0.75" font-size="11" font-weight="600"
+              font-family="Arial, Helvetica, sans-serif">${escapeXml(formattedDate)}</text>
+        <text x="${(tipX + tipWidth / 2).toFixed(2)}" y="${(tipY + 34).toFixed(2)}" text-anchor="middle"
+              fill="${line}" font-size="13" font-weight="700"
+              font-family="Arial, Helvetica, sans-serif">${escapeXml(countText)}</text>
+      </g>
+    </g>`;
+  }).join("");
+
+  // CSS hover rules for progressive fill
+  const hoverCss = points.map((_, i) => `
+    svg:has(#point-group-${i}:hover) #prog-area-${i},
+    svg:has(#point-group-${i}:focus) #prog-area-${i},
+    svg:has(#point-group-${i}:hover) #prog-line-${i},
+    svg:has(#point-group-${i}:focus) #prog-line-${i} {
+      opacity: 1;
+    }`).join("");
 
   const border = hideBorder ? "" :
     `<rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="${radius}"
@@ -166,6 +232,76 @@ function makeSvg({
 <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"
      viewBox="0 0 ${width} ${height}" role="img"
      aria-label="${escapeXml(title)}">
+  <defs>
+    <filter id="tooltip-shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.6"/>
+    </filter>
+    ${clipPaths}
+  </defs>
+  <style>
+    .point-group {
+      cursor: pointer;
+      outline: none;
+    }
+    .point-group:hover,
+    .point-group:focus {
+      z-index: 100;
+    }
+    .prog-area {
+      opacity: 0;
+      transition: opacity 0.2s ease-in-out;
+      pointer-events: none;
+    }
+    .prog-line {
+      opacity: 0;
+      transition: opacity 0.2s ease-in-out;
+      pointer-events: none;
+    }
+    .guide-line {
+      opacity: 0;
+      transition: opacity 0.2s ease-in-out;
+      pointer-events: none;
+    }
+    .point-group:hover .guide-line,
+    .point-group:focus .guide-line {
+      opacity: 0.85;
+    }
+    .point-glow {
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      transform-box: fill-box;
+      transform-origin: center;
+      pointer-events: none;
+    }
+    .point-group:hover .point-glow,
+    .point-group:focus .point-glow {
+      opacity: 0.4;
+      transform: scale(1.6);
+    }
+    .point-dot {
+      transition: r 0.2s ease, stroke-width 0.2s ease, fill 0.2s ease;
+    }
+    .point-group:hover .point-dot,
+    .point-group:focus .point-dot {
+      r: 8px;
+      fill: #ffffff;
+      stroke: ${point};
+      stroke-width: 3px;
+    }
+    .tooltip-popup {
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      pointer-events: none;
+    }
+    .point-group:hover .tooltip-popup,
+    .point-group:focus .tooltip-popup {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    ${hoverCss}
+  </style>
+
   <rect width="${width}" height="${height}" rx="${radius}" fill="${bg}" />
   ${border}
 
@@ -186,20 +322,15 @@ function makeSvg({
         font-family="Arial, Helvetica, sans-serif">Days</text>
 
   ${areaMarkup}
+  ${progressiveAreas}
+
   <path d="${linePath}" fill="none" stroke="${line}" stroke-width="4.5"
         stroke-linecap="round" stroke-linejoin="round" />
+  ${progressiveLines}
+
   ${dots}
   ${xLabels}
 </svg>`;
-
-  function dateLabel(iso) {
-    return new Intl.DateTimeFormat("en", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      timeZone: "UTC"
-    }).format(new Date(`${iso}T00:00:00Z`));
-  }
 }
 
 async function getContributions(username, token) {
@@ -257,7 +388,7 @@ function sendSvg(res, svg, cacheSeconds = 21600) {
   res.end(svg);
 }
 
-module.exports = async (req, res) => {
+async function handler(req, res) {
   if (req.method !== "GET") {
     res.statusCode = 405;
     res.setHeader("Allow", "GET");
@@ -316,4 +447,11 @@ module.exports = async (req, res) => {
     res.setHeader("Content-Type", "text/plain; charset=utf-8");
     return res.end("Unable to fetch GitHub contribution data.");
   }
-};
+}
+
+module.exports = handler;
+module.exports.getContributions = getContributions;
+module.exports.makeSvg = makeSvg;
+module.exports.hexColor = hexColor;
+module.exports.boolParam = boolParam;
+module.exports.numberParam = numberParam;
