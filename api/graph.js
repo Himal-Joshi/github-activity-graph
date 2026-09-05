@@ -144,10 +144,21 @@ function makeSvg({
           stroke="${text}" stroke-opacity="0.13" stroke-width="2"
           stroke-dasharray="2 5" />`).join("");
 
-  const xLabels = dates.map((date, i) => `
+  const startDate = new Date(`${dates[0]}T00:00:00Z`);
+  const endDate = new Date(`${dates[dates.length - 1]}T00:00:00Z`);
+  const startMonth = startDate.toLocaleString("en", { month: "short", timeZone: "UTC" });
+  const endMonth = endDate.toLocaleString("en", { month: "short", timeZone: "UTC" });
+  const monthSpan = startMonth === endMonth ? startMonth : `${startMonth} – ${endMonth}`;
+
+  const xLabels = dates.map((date, i) => {
+    const day = new Date(`${date}T00:00:00Z`).getUTCDate();
+    const isFirst = day === 1;
+    return `
     <text x="${x(i)}" y="${baseline + 31}" text-anchor="middle"
-          fill="${text}" fill-opacity="0.9" font-size="15"
-          font-family="Arial, Helvetica, sans-serif">${i + 1}</text>`).join("");
+          fill="${isFirst ? line : text}" fill-opacity="${isFirst ? "1" : "0.9"}"
+          font-size="${isFirst ? "16" : "15"}" font-weight="${isFirst ? "700" : "400"}"
+          font-family="Arial, Helvetica, sans-serif">${day}</text>`;
+  }).join("");
 
   function dateLabel(iso) {
     return new Intl.DateTimeFormat("en", {
@@ -319,7 +330,7 @@ function makeSvg({
 
   <text x="${width / 2}" y="${height - 12}" text-anchor="middle"
         fill="${line}" font-size="16" font-weight="700"
-        font-family="Arial, Helvetica, sans-serif">Days</text>
+        font-family="Arial, Helvetica, sans-serif">Days (${monthSpan})</text>
 
   ${areaMarkup}
   ${progressiveAreas}
@@ -333,7 +344,7 @@ function makeSvg({
 </svg>`;
 }
 
-async function getContributions(username, token) {
+async function getContributions(username, token, numDays = 31) {
   const from = new Date(Date.now() - 364 * 24 * 60 * 60 * 1000).toISOString();
   const to = new Date().toISOString();
 
@@ -372,17 +383,25 @@ async function getContributions(username, token) {
     .flatMap((week) => week.contributionDays);
 
   const map = new Map(days.map((d) => [d.date, d.contributionCount]));
-  const dates = getLastDays(31);
+  const dates = getLastDays(numDays);
   const values = dates.map((d) => map.get(d) ?? 0);
 
   return { dates, values };
 }
 
-function sendSvg(res, svg, cacheSeconds = 21600) {
+function sendSvg(res, svg, cacheSeconds = 0) {
   res.statusCode = 200;
   res.setHeader("Content-Type", "image/svg+xml; charset=utf-8");
-  res.setHeader("Cache-Control", `public, s-maxage=${cacheSeconds}, stale-while-revalidate=86400`);
-  res.setHeader("CDN-Cache-Control", `public, s-maxage=${cacheSeconds}, stale-while-revalidate=86400`);
+  if (cacheSeconds === 0) {
+    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate, max-age=0, s-maxage=0");
+    res.setHeader("CDN-Cache-Control", "no-cache, no-store, must-revalidate, max-age=0, s-maxage=0");
+    res.setHeader("Vercel-CDN-Cache-Control", "no-cache, no-store, must-revalidate, max-age=0, s-maxage=0");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
+  } else {
+    res.setHeader("Cache-Control", `public, max-age=${cacheSeconds}, s-maxage=${cacheSeconds}, stale-while-revalidate=60`);
+    res.setHeader("CDN-Cache-Control", `public, max-age=${cacheSeconds}, s-maxage=${cacheSeconds}, stale-while-revalidate=60`);
+  }
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.end(svg);
@@ -410,6 +429,8 @@ async function handler(req, res) {
     return res.end("GITHUB_TOKEN is not configured.");
   }
 
+  const daysCount = numberParam(req.query?.days, 31, 7, 90);
+  const cacheSeconds = numberParam(req.query?.cache_seconds, 0, 0, 86400);
   const radius = numberParam(req.query?.radius, 16, 0, 40);
   const bg = hexColor(req.query?.bg_color, "#000000");
   const text = hexColor(req.query?.color, "#ffffff");
@@ -423,7 +444,7 @@ async function handler(req, res) {
   ).slice(0, 100);
 
   try {
-    const { dates, values } = await getContributions(username, token);
+    const { dates, values } = await getContributions(username, token, daysCount);
 
     const svg = makeSvg({
       username,
@@ -440,7 +461,7 @@ async function handler(req, res) {
       radius
     });
 
-    return sendSvg(res, svg);
+    return sendSvg(res, svg, cacheSeconds);
   } catch (error) {
     console.error(error);
     res.statusCode = 502;
