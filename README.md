@@ -60,56 +60,55 @@ The endpoint returns SVG directly.
 
 ## 4. Put it in your GitHub README
 
-### Recommended Interactive Embed (Clickable)
+### Standard Embed (Recommended)
 
-Wrap the graph image in a link pointing to your API endpoint so visitors can click to view the interactive hover graph:
+Paste this directly into your GitHub profile `README.md`:
 
 ```html
+<!-- GitHub Activity Graph -->
 <div align="center">
-  <a href="https://YOUR-PROJECT.vercel.app/api/graph?username=Himal-Joshi&radius=16&bg_color=000000&color=ffffff&line=F5C518&point=F5C518&area_color=F5C518&hide_border=true&area=true">
+  <a href="https://github.com/Himal-Joshi">
     <img
-      src="https://YOUR-PROJECT.vercel.app/api/graph?username=Himal-Joshi&radius=16&bg_color=000000&color=ffffff&line=F5C518&point=F5C518&area_color=F5C518&hide_border=true&area=true"
+      src="https://himal-github-activity-graph.vercel.app/api/graph?username=Himal-Joshi&radius=16&bg_color=000000&color=ffffff&line=F5C518&point=F5C518&area_color=F5C518&hide_border=true&area=true"
       height="300"
-      alt="Activity Graph"
-      title="Click to view interactive activity graph"
+      alt="Himal Joshi's Activity Graph"
     />
   </a>
 </div>
 ```
 
 > **Note on GitHub README Interaction**:
-> GitHub READMEs render all images using `<img>` tags via GitHub's Camo proxy. Under web standards (W3C SVG Integration Specification), browsers isolate `<img>` tags and disable internal mouse events and scripts.
-> To experience the full interactive graph—including progressive fill from Day 1 to the hovered point, vertical guide line, point highlight, and tooltips—visitors click the graph in your README to open the standalone SVG.
-
-
+> GitHub profile READMEs render external images inside standard `<img>` tags via GitHub's Camo proxy. Under web standards (W3C SVG specification), browsers isolate `<img>` tags to prevent script execution and do not route internal mouse pointer events into the image.
+> When opened directly in a browser or embedded on a website/portfolio, the SVG is fully interactive with per-point tooltips, glowing hover rings, vertical guide lines, and progressive gold fill up to the hovered day.
 
 ## Supported query parameters
 
-| Parameter | Example | Default |
-|---|---|---|
-| `username` | `Himal-Joshi` | `Himal-Joshi` |
-| `radius` | `16` | `16` |
-| `bg_color` | `000000` | `000000` |
-| `color` | `ffffff` | `ffffff` |
-| `line` | `F5C518` | `F5C518` |
-| `point` | `F5C518` | `F5C518` |
-| `area_color` | `F5C518` | `F5C518` |
-| `hide_border` | `true` | `true` |
-| `area` | `true` | `true` |
-| `custom_title` | `Himal Joshi's Contribution Graph` | `<username>'s Contribution Graph` |
+| Parameter | Example | Default | Description |
+|---|---|---|---|
+| `username` | `Himal-Joshi` | `Himal-Joshi` | GitHub username |
+| `days` | `31` | `31` | Number of days to display (7–90) |
+| `cache_seconds` | `0` | `0` | Cache time in seconds (0 = instant update on commit/push) |
+| `radius` | `16` | `16` | Border radius in pixels (0–40) |
+| `bg_color` | `000000` | `000000` | Background hex color |
+| `color` | `ffffff` | `ffffff` | Text hex color |
+| `line` | `F5C518` | `F5C518` | Line & guide line hex color |
+| `point` | `F5C518` | `F5C518` | Point dots hex color |
+| `area_color` | `F5C518` | `F5C518` | Gradient area hex color |
+| `hide_border` | `true` | `true` | Hide outer card border |
+| `area` | `true` | `true` | Show translucent area fill |
+| `custom_title` | `Himal Joshi's Contribution Graph` | `<username>'s Contribution Graph` | Custom card header |
 
-## Caching
+## Caching & Instant Updates
 
-The function sends:
+By default, the endpoint sets:
 
 ```text
-Cache-Control:
-public, s-maxage=21600, stale-while-revalidate=86400
+Cache-Control: no-cache, no-store, must-revalidate, max-age=0, s-maxage=0
+Pragma: no-cache
+Expires: 0
 ```
 
-That means Vercel/CDN can serve the graph from cache for about 6 hours and revalidate stale content in the background.
-
-This avoids making a GitHub GraphQL request every time someone opens your README.
+This ensures that commits and pushes reflect immediately without waiting for CDN cache expiration. If you prefer edge caching to reduce API calls, specify `&cache_seconds=1800` (30 minutes).
 
 ## Local development
 
