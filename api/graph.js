@@ -389,7 +389,7 @@ async function getContributions(username, token, numDays = 31) {
   return { dates, values };
 }
 
-function sendSvg(res, svg, cacheSeconds = 0) {
+function sendSvg(res, svg, cacheSeconds = 0, isHead = false) {
   res.statusCode = 200;
   res.setHeader("Content-Type", "image/svg+xml; charset=utf-8");
   if (cacheSeconds === 0) {
@@ -404,13 +404,16 @@ function sendSvg(res, svg, cacheSeconds = 0) {
   }
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("X-Content-Type-Options", "nosniff");
+  if (isHead) {
+    return res.end();
+  }
   res.end(svg);
 }
 
 async function handler(req, res) {
-  if (req.method !== "GET") {
+  if (req.method !== "GET" && req.method !== "HEAD") {
     res.statusCode = 405;
-    res.setHeader("Allow", "GET");
+    res.setHeader("Allow", "GET, HEAD");
     return res.end("Method Not Allowed");
   }
 
@@ -461,7 +464,7 @@ async function handler(req, res) {
       radius
     });
 
-    return sendSvg(res, svg, cacheSeconds);
+    return sendSvg(res, svg, cacheSeconds, req.method === "HEAD");
   } catch (error) {
     console.error(error);
     res.statusCode = 502;
